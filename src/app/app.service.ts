@@ -64,6 +64,24 @@ export class AppService {
     });
   }
 
+  /**
+   * สั่งเปิด/ปิดไฟ LED ช่องยาผ่าน Android JS Interface
+   * ส่งเลขช่อง (เช่น "308") เพื่อเปิดไฟ หรือ "0" เพื่อปิดไฟทั้งหมด
+   */
+  sendLedBin(binId: string | number): void {
+    if (binId === null || binId === undefined || String(binId).trim() === '') {
+      return;
+    }
+    try {
+      const android = (window as any)?.Android;
+      if (android && typeof android.sendLedBin === 'function') {
+        android.sendLedBin(String(binId));
+      }
+    } catch (e) {
+      console.warn('Android sendLedBin interface error:', e);
+    }
+  }
+
   private audioCtx: any = null;
   public soundEnabled: boolean = true;
 

@@ -86,6 +86,7 @@ export class ScanQrComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.intervalId) {
       clearInterval(this.intervalId);
     }
+    this.service.sendLedBin('0');
   }
 
   @HostListener('document:click', ['$event'])
@@ -157,6 +158,9 @@ export class ScanQrComponent implements OnInit, AfterViewInit, OnDestroy {
               };
               this.isModalOpen = true;
               _window.$(`#staticBackdrop`).modal('show');
+              if (this.refillData.BinID) {
+                this.service.sendLedBin(String(this.refillData.BinID));
+              }
               this.Highlights();
             }
           } else {
@@ -272,6 +276,7 @@ export class ScanQrComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   clearData(): void {
+    this.service.sendLedBin('0');
     this.refillData = {
       qrCode: null,
       BinID: null,
