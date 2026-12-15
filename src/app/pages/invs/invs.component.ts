@@ -89,6 +89,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.keepFocusInterval) {
       clearInterval(this.keepFocusInterval);
     }
+    this.service.sendLedBin('0');
   }
 
   @HostListener('document:click', ['$event'])
@@ -527,7 +528,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resetNewLotInput();
 
     if (this.selectItem) {
-      this.fecthLocationInv(this.selectItem);
+      this.fecthLocationInv(this.selectItem, false);
     }
 
     this.fecthInventory();
@@ -582,6 +583,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
               this.isSavingNewLot = false;
 
               if (insertResponse) {
+                this.service.sendLedBin('0');
                 this.handleLotSaveSuccess();
               } else {
                 this.refreshAfterLotChange();
@@ -662,9 +664,12 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  fecthLocationInv(val: any): void {
+  fecthLocationInv(val: any, triggerLed: boolean = true): void {
     this.service.playSound('click');
     this.selectItem = val;
+    if (triggerLed && val?.binID) {
+      this.service.sendLedBin(String(val.binID));
+    }
     this.resetNewLotInput();
     this.isSavingNewLot = false;
     this.isLoading = true;
@@ -698,6 +703,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   closeDetailModal(): void {
     this.service.playSound('click');
+    this.service.sendLedBin('0');
     this.isModalOpen = false;
     _window.$(`#detailModal`).modal('hide');
     this.resetAndFocusSearch();
