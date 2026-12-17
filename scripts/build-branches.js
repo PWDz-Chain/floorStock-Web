@@ -41,6 +41,27 @@ function resetTransientFiles() {
   }
 }
 
+function getNextPatchVersion() {
+  const pkgPath = path.join(rootDir, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const parts = String(pkg.version || '1.0.0').split('.').map(n => parseInt(n, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  parts[2] += 1;
+  return `${parts[0]}.${parts[1]}.${parts[2]}`;
+}
+
+function bumpPackageVersionOnBranch(nextVersion) {
+  const pkgPath = path.join(rootDir, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (pkg.version !== nextVersion) {
+    pkg.version = nextVersion;
+    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+    runQuiet('git add package.json');
+    runQuiet(`git commit -m "chore: bump version to v${nextVersion}"`);
+    console.log(`\x1b[32m   ✔ Bumped package.json to v${nextVersion}\x1b[0m`);
+  }
+}
+
 async function main() {
   const arg = (process.argv[2] || 'all').toLowerCase();
   let targetsToBuild = [];
@@ -82,6 +103,9 @@ async function main() {
       didStash = true;
     }
 
+    const nextVersion = getNextPatchVersion();
+    console.log(`\x1b[36m   Target Version : v${nextVersion}\x1b[0m\n`);
+
     const completed = [];
 
     for (let i = 0; i < targetsToBuild.length; i++) {
@@ -96,6 +120,7 @@ async function main() {
       console.log(`\x1b[34m[1/3] Switching to branch '${target.branch}'...\x1b[0m`);
       resetTransientFiles();
       run(`git checkout ${target.branch}`);
+      bumpPackageVersionOnBranch(nextVersion);
 
       // Set version
       const versionScript = path.join(rootDir, 'scripts', 'set-version.js');
