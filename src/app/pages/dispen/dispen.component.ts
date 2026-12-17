@@ -711,10 +711,87 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
 
     const result: any[] = [];
     groups.forEach((group) => {
-      result.push(this.pickBestBinForSeq(group));
+      result.push(this.allocateOrPickBinForSeq(group));
     });
 
     return result;
+  }
+
+  /**
+   * เลือกรางยาสำหรับ 1 SeqNo:
+   * 1. ถ้ารางเดียวมีพอ -> เลือก 1 รางที่ดีที่สุดตามเดิม
+   * 2. ถ้ารางเดียวไม่พอ -> ลองรวมหลายราง; ถ้ารวมแล้วครบ DispensedDose ให้จัดสรรข้ามราง
+   * 3. ถ้ารวมแล้วยังไม่พอ -> คืนค่ารางเดียวตาม flow เดิม (ไม่พร้อมจ่าย)
+   */
+  private allocateOrPickBinForSeq(items: any[]): any {
+    if (!items || items.length === 0) {
+      return null;
+    }
+    if (items.length === 1) {
+      return items[0];
+    }
+
+    const dose = this.toNumber(items[0]?.DispensedDose);
+    const hasSingleEnough = items.some(
+      (item) => this.getAvailableQty(item) >= dose
+    );
+    if (hasSingleEnough || dose <= 0) {
+      return this.pickBestBinForSeq(items);
+    }
+
+    const availableBins = items
+      .filter((item) => this.getAvailableQty(item) > 0 && this.toNumber(item?.In_Qty) > 0)
+      .sort((a, b) => {
+        const packA = this.toNumber(a?.pack) > 0 ? this.toNumber(a?.pack) : 1;
+        const packB = this.toNumber(b?.pack) > 0 ? this.toNumber(b?.pack) : 1;
+        if (packB !== packA) {
+          return packB - packA;
+        }
+        const qtyA = this.toNumber(a?.In_Qty);
+        const qtyB = this.toNumber(b?.In_Qty);
+        if (qtyA !== qtyB) {
+          return qtyA - qtyB;
+        }
+        return this.toNumber(a?.BinID) - this.toNumber(b?.BinID);
+      });
+
+    let remaining = dose;
+    const allocatedBins: any[] = [];
+    let allocatedTotal = 0;
+
+    for (const bin of availableBins) {
+      const packSize = this.toNumber(bin?.pack) > 0 ? this.toNumber(bin?.pack) : 1;
+      const boxQty = this.toNumber(bin?.In_Qty);
+      if (remaining >= packSize && boxQty > 0) {
+        const maxUsable = Math.floor(remaining / packSize);
+        const actualUse = Math.min(maxUsable, boxQty);
+        if (actualUse > 0) {
+          const usedAmount = actualUse * packSize;
+          allocatedBins.push({
+            ...bin,
+            allocateBoxes: actualUse,
+            allocateQty: usedAmount,
+          });
+          allocatedTotal += usedAmount;
+          remaining -= usedAmount;
+          if (remaining <= 0) {
+            break;
+          }
+        }
+      }
+    }
+
+    if (remaining <= 0 && allocatedBins.length > 0) {
+      const primary = allocatedBins[0];
+      return {
+        ...primary,
+        BinID: allocatedBins.map((b) => String(b.BinID).trim()).join(', '),
+        AvailableQty: allocatedTotal,
+        allocatedBins,
+      };
+    }
+
+    return this.pickBestBinForSeq(items);
   }
 
   private pickBestBinForSeq(items: any[]): any {
@@ -894,14 +971,12 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  async sendItem(item: any): Promise<void> {
-    this.selectItem = item;
-    this.checkDispenseRetries = 0;
-
+  private parseRowCol(item: any): { row: number; col: number } {
     let row = Number(item?.row ?? item?.Row ?? 0);
     let col = Number(item?.column ?? item?.Column ?? 0);
-    if ((!row || !col) && item?.BinID) {
-      const binStr = String(item.BinID).trim();
+    const rawBin = item?.allocatedBins?.[0]?.BinID ?? item?.BinID;
+    if ((!row || !col) && rawBin) {
+      const binStr = String(rawBin).split(',')[0].trim();
       if (binStr.length >= 3) {
         row = parseInt(binStr.substring(0, binStr.length - 2), 10) || 1;
         col = parseInt(binStr.substring(binStr.length - 2), 10) || 1;
@@ -910,6 +985,14 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
         col = parseInt(binStr[1], 10) || 1;
       }
     }
+    return { row: row || 1, col: col || 1 };
+  }
+
+  async sendItem(item: any): Promise<void> {
+    this.selectItem = item;
+    this.checkDispenseRetries = 0;
+
+    const { row, col } = this.parseRowCol(item);
 
     const data = {
       PrescriptionNo: this.selectOrder.PrescriptionNo,
@@ -1039,18 +1122,7 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
     this.cdr.detectChanges();
 
     const itemsPayload = readyItems.map((item) => {
-      let r = Number(item?.row ?? item?.Row ?? 0);
-      let c = Number(item?.column ?? item?.Column ?? 0);
-      if ((!r || !c) && item?.BinID) {
-        const binStr = String(item.BinID).trim();
-        if (binStr.length >= 3) {
-          r = parseInt(binStr.substring(0, binStr.length - 2), 10) || 1;
-          c = parseInt(binStr.substring(binStr.length - 2), 10) || 1;
-        } else if (binStr.length === 2) {
-          r = parseInt(binStr[0], 10) || 1;
-          c = parseInt(binStr[1], 10) || 1;
-        }
-      }
+      const { row: r, col: c } = this.parseRowCol(item);
       return {
         PrescriptionNo: this.selectOrder.PrescriptionNo,
         SeqNo: item?.SeqNo,
