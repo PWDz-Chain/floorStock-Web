@@ -441,12 +441,32 @@
   cursor: pointer;
 }
 
+.btn-edit-lot {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.editing-lot-row {
+  background-color: #fffbeb !important;
+}
+
 /* Touch Refill Form Card */
 .touch-refill-form-card {
   background: #f0f9ff;
   border: 1.5px solid #bae6fd;
   border-radius: 20px;
   padding: 16px 18px;
+}
+
+.touch-refill-form-card.edit-mode {
+  background: #fffbeb;
+  border-color: #fcd34d;
 }
 
 .form-title-badge {

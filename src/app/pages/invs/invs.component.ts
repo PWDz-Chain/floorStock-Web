@@ -49,6 +49,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   isSavingNewLot: boolean = false;
   isModalOpen: boolean = false;
+  editingLotOld: string | null = null;
   private keepFocusInterval: any = null;
 
   constructor(
@@ -298,6 +299,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
   expDisplay: string = '';
 
   resetNewLotInput(): void {
+    this.editingLotOld = null;
     const todayLot = 'LOT' + moment().format('YYYYMMDD');
     const defaultExpMoment = moment().add(2, 'years').endOf('month');
     this.expDisplay = defaultExpMoment.format('DD/MM/YYYY');
@@ -441,8 +443,9 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.service.playSound('click');
     const current = Number(this.newLotInput.In_Qty || 0);
     const max = Number(this.selectItem?.Max_Qty || 50);
+    const min = this.editingLotOld !== null ? 0 : 1;
     const next = current + delta;
-    if (next >= 1 && next <= max) {
+    if (next >= min && next <= max) {
       this.newLotInput.In_Qty = next;
     }
   }
@@ -471,8 +474,7 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     return `${m.date()} ${thaiMonths[m.month()]} พ.ศ. ${m.year() + 543}`;
   }
 
-  prefillNewLot(order: any): void {
-    if (!order) return;
+  private populateLotForm(order: any): void {
     const lotNo = order.LotNo ?? '';
     const rawExp = order.Exp ?? '';
     const expValue = typeof rawExp === 'string' ? rawExp.slice(0, 10) : '';
@@ -482,8 +484,9 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
       const m = moment(expValue);
       if (m.isValid()) {
         this.expDisplay = m.format('DD/MM/YYYY');
-        this.newLotInput.Exp = m.format('YYYY-MM-DD');
       }
+    } else {
+      this.expDisplay = '';
     }
 
     this.newLotInput = {
@@ -493,7 +496,22 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
     };
   }
 
-  private normalizeNewLotInput(): {
+  prefillNewLot(order: any): void {
+    if (!order) return;
+    this.service.playSound('click');
+    this.editingLotOld = null;
+    this.populateLotForm(order);
+  }
+
+  startEditLot(order: any, event?: Event): void {
+    event?.stopPropagation();
+    if (!order) return;
+    this.service.playSound('click');
+    this.editingLotOld = order.LotNo != null ? String(order.LotNo) : null;
+    this.populateLotForm(order);
+  }
+
+  private normalizeNewLotInput(allowZeroQty: boolean = false): {
     lotNo: string;
     exp: string;
     qty: number;
@@ -516,8 +534,12 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const qty = Number(qtyInput);
 
-    if (!Number.isFinite(qty) || qty <= 0) {
-      this.service.alert('warning', 'จำนวนต้องมากกว่า 0', '');
+    if (!Number.isFinite(qty) || (allowZeroQty ? qty < 0 : qty <= 0)) {
+      this.service.alert(
+        'warning',
+        allowZeroQty ? 'จำนวนต้องไม่ติดลบ' : 'จำนวนต้องมากกว่า 0',
+        ''
+      );
       return null;
     }
 
@@ -660,6 +682,51 @@ export class InvsComponent implements OnInit, AfterViewInit, OnDestroy {
         console.error(error);
         this.isSavingNewLot = false;
         this.service.alert('error', 'บันทึกข้อมูลไม่สำเร็จ', '');
+      },
+    });
+  }
+
+  saveEditedLotEntry(): void {
+    if (!this.selectItem || !this.editingLotOld) {
+      return;
+    }
+
+    const normalized = this.normalizeNewLotInput(true);
+    if (!normalized) {
+      return;
+    }
+
+    const { lotNo, exp, qty } = normalized;
+
+    if (!this.selectItem.DrugCd) {
+      this.service.alert('error', 'ไม่พบรหัสยา', 'ไม่สามารถบันทึกได้');
+      return;
+    }
+
+    const payload = {
+      binID: this.selectItem.binID,
+      DrugCd: this.selectItem.DrugCd,
+      lot_old: this.editingLotOld,
+      lot_new: lotNo,
+      qty,
+      exp,
+    };
+
+    this.isSavingNewLot = true;
+
+    this.service.post('updateLotByLotNo', payload).subscribe({
+      next: (response) => {
+        this.isSavingNewLot = false;
+        if (response?.success) {
+          this.handleLotSaveSuccess();
+        } else {
+          this.service.alert('error', 'แก้ไขข้อมูล Lot ไม่สำเร็จ', '');
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error(error);
+        this.isSavingNewLot = false;
+        this.service.alert('error', 'แก้ไขข้อมูล Lot ไม่สำเร็จ', '');
       },
     });
   }

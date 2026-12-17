@@ -226,12 +226,16 @@
                 <tr
                   *ngFor="let order of locationInv"
                   class="pointer"
+                  [class.editing-lot-row]="editingLotOld === order.LotNo"
                   (click)="prefillNewLot(order)"
                 >
                   <td class="font-weight-bold text-primary">{{ order.LotNo }}</td>
                   <td>{{ order.Exp ? order.Exp.slice(0, 10) : '-' }}</td>
                   <td class="text-center"><span class="badge-stock-qty">{{ order.In_Qty }} กล่อง</span></td>
-                  <td class="text-center"><button type="button" class="btn-select-lot">เลือกใช้ Lot นี้</button></td>
+                  <td class="text-center">
+                    <button type="button" class="btn-select-lot">เลือกใช้ Lot นี้</button>
+                    <button type="button" class="btn-edit-lot ml-1" (click)="startEditLot(order, $event)">✏️ แก้ไข</button>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -239,15 +243,17 @@
         </div>
 
         <!-- Touchscreen Refill Form -->
-        <div class="touch-refill-form-card">
+        <div class="touch-refill-form-card" [class.edit-mode]="editingLotOld !== null">
           <div class="refill-form-top">
-            <div class="form-title-badge">⚡ กรอกข้อมูลเพื่อเติมยาเข้าตู้</div>
+            <div class="form-title-badge">
+              {{ editingLotOld ? '✏️ แก้ไขข้อมูล Lot: ' + editingLotOld : '⚡ กรอกข้อมูลเพื่อเติมยาเข้าตู้' }}
+            </div>
           </div>
 
           <!-- Quantity Stepper & Presets -->
           <div class="form-field-touch-group">
             <label class="touch-field-label">
-              <span>จำนวนยาที่ต้องการเติม (กล่อง)</span>
+              <span>{{ editingLotOld ? 'จำนวนคงเหลือ (กล่อง)' : 'จำนวนยาที่ต้องการเติม (กล่อง)' }}</span>
               <span class="label-hint">แตะเพื่อพิมพ์ หรือกดปุ่มลัดด้านล่าง</span>
             </label>
             <div class="qty-stepper-touch">
@@ -310,16 +316,27 @@
               (click)="resetNewLotInput()"
               [disabled]="isSavingNewLot || isLoading"
             >
-              🧹 ล้างข้อมูล
+              {{ editingLotOld ? "❌ ยกเลิกแก้ไข" : "🧹 ล้างข้อมูล" }}
             </button>
 
             <button
+              *ngIf="!editingLotOld"
               type="button"
               class="btn-dispense-all-large"
               (click)="addNewLotEntry()"
               [disabled]="isSavingNewLot || isLoading"
             >
               {{ isSavingNewLot ? "กำลังบันทึก..." : "⚡ บันทึกการเติมยา" }}
+            </button>
+
+            <button
+              *ngIf="editingLotOld"
+              type="button"
+              class="btn-hospital-warning"
+              (click)="saveEditedLotEntry()"
+              [disabled]="isSavingNewLot || isLoading"
+            >
+              {{ isSavingNewLot ? "กำลังบันทึก..." : "💾 บันทึกการแก้ไข Lot" }}
             </button>
           </div>
         </div>
