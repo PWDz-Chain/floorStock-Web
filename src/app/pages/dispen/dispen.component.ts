@@ -1309,7 +1309,7 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
             this.checkDispenseRetries = 0;
             this.fetchOrder(undefined, false);
             this.getDetail(this.selectOrder, false);
-          } else if (this.checkDispenseRetries < 30) {
+          } else if (this.checkDispenseRetries < 90) {
             this.checkDispenseRetries++;
             setTimeout(() => {
               this.checkDispense(seq);
@@ -1329,7 +1329,7 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
         },
         error: (error: HttpErrorResponse) => {
           console.error('checkDispense error:', error);
-          if (this.checkDispenseRetries < 30) {
+          if (this.checkDispenseRetries < 90) {
             this.checkDispenseRetries++;
             setTimeout(() => {
               this.checkDispense(seq);
