@@ -1026,17 +1026,15 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
     const seq = item?.SeqNo ?? this.selectItem?.SeqNo;
 
     this.service
-      .post('itemDispen', {
+      .post('itemPrint', {
         prescriptionNo: pNo,
         SeqNo: seq,
         UserId: this.userInfo?.UserId || 'KIOSK',
       })
       .subscribe({
         next: (response) => {
-          item.DispenseDatetime = new Date().toISOString();
           item.PrintDatetime = new Date().toISOString();
           if (this.selectItem) {
-            this.selectItem.DispenseDatetime = item.DispenseDatetime;
             this.selectItem.PrintDatetime = item.PrintDatetime;
           }
           this.cdr.detectChanges();
@@ -1044,11 +1042,11 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
           // เรียก API อัพเดทสถานะ item-floorstock ไปยังระบบ HOS
           this.callHosItemFloorStock(pNo, seq);
 
-          // เริ่มเช็คสถานะตู้ยา "หลังจาก" บันทึก itemDispen สำเร็จแล้ว
+          // เริ่มเช็คสถานะตู้ยา "หลังจาก" บันทึก itemPrint สำเร็จแล้ว
           this.checkDispense(seq);
         },
         error: (error: HttpErrorResponse) => {
-          console.error('itemDispen error:', error);
+          console.error('itemPrint error:', error);
           this.callHosItemFloorStock(pNo, seq);
           this.checkDispense(seq);
         },
@@ -1169,14 +1167,14 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
       const seq = item?.SeqNo;
 
       this.service
-        .post('itemDispen', {
+        .post('itemPrint', {
           prescriptionNo: pNo,
           SeqNo: seq,
           UserId: this.userInfo?.UserId || 'KIOSK',
         })
         .subscribe({
           next: (response) => {
-            item.DispenseDatetime = new Date().toISOString();
+            item.PrintDatetime = new Date().toISOString();
             this.cdr.detectChanges();
 
             // เรียก API อัพเดทสถานะ item-floorstock ไปยังระบบ HOS
@@ -1319,8 +1317,14 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
           } else {
             this.isLoading = false;
             this.checkDispenseRetries = 0;
+            this.cdr.detectChanges();
+            this.service.playSound('error');
+            this.service.alert(
+              'error',
+              'จ่ายยาไม่สำเร็จ',
+              'ไม่ได้รับการยืนยันจากตู้ยาภายในเวลาที่กำหนด กรุณาตรวจสอบตู้ยา'
+            );
             this.fetchOrder(undefined, false);
-            this.getDetail(this.selectOrder, false);
           }
         },
         error: (error: HttpErrorResponse) => {
@@ -1333,8 +1337,14 @@ export class DispenComponent implements AfterViewInit, OnDestroy {
           } else {
             this.isLoading = false;
             this.checkDispenseRetries = 0;
+            this.cdr.detectChanges();
+            this.service.playSound('error');
+            this.service.alert(
+              'error',
+              'จ่ายยาไม่สำเร็จ',
+              'ไม่สามารถตรวจสอบสถานะตู้ยาได้ กรุณาลองใหม่อีกครั้ง'
+            );
             this.fetchOrder(undefined, false);
-            this.getDetail(this.selectOrder, false);
           }
         },
       });
