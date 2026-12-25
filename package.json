@@ -1,6 +1,6 @@
 {
   "name": "vmd-web",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "scripts": {
     "ng": "ng",
     "start": "node scripts/set-version.js && ng serve --open",
